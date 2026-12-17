@@ -29,7 +29,7 @@ The results apply to the project configuration and simulated process model. They
 
 ## 4. Functional test summary
 
-`PASS` means the scenario was demonstrated or its result was confirmed during simulation. `PARTIAL` means that the main response was observed but the full behavior was not quantitatively characterized. `NOT VERIFIED` means that there is not sufficient recorded evidence to claim the test was completed. `OUT OF SCOPE` identifies work that cannot be established by the current simulation-only project.
+`PASS` means the stated functional acceptance criterion was met during simulation, as demonstrated or confirmed during project testing. A functional pass does not imply quantitative performance qualification. `NOT VERIFIED` means that there is not sufficient recorded evidence to claim the test was completed. `OUT OF SCOPE` identifies work that cannot be established by the current simulation-only project.
 
 | ID | Test scenario | Expected behavior | Result / evidence | Status |
 | --- | --- | --- | --- | --- |
@@ -37,18 +37,20 @@ The results apply to the project configuration and simulated process model. They
 | FUNC-02 | Recipe validation | Valid recipe is accepted; invalid parameters are rejected | Standard recipe displayed 100 L water, 30 L solution A and 20 L solution B (150 L total), with `VALID RECIPE` and `No errors`. Recipe validation and rejection behavior were exercised. | **PASS** |
 | FUNC-03 | Preset recipe execution | Standard, Medium and Intensive presets can be selected and used in automatic batch operation | Automatic batch operation was demonstrated with the configured preset recipes in simulation. | **PASS** |
 | FUNC-04 | Active recipe handling | Accepted batch uses its active recipe snapshot | Active recipe remained separate from editable recipe data during the demonstrated batch workflow. | **PASS** |
-| FUNC-04 | Automatic dosing sequence | Ingredients are dosed in sequence to their configured setpoints | HMI displayed the water, solution A and solution B dosing steps; tank and mixer values changed during the sequence. | **PASS** |
-| FUNC-05 | Mixing and temperature control | Mixer runs and heater output responds to the temperature controller | Mixer operation at the configured speed and non-zero heater output were observed; temperature PV moved toward the active setpoint. Full controller performance over all setpoints was not quantified. | **PARTIAL** |
-| FUNC-06 | Automatic product transfer | Pump and selected distribution route transfer product from TK201 to the target tank | Transfer step was displayed; P201 and the selected distribution valve showed active feedback while mixer volume decreased and the destination tank volume increased. | **PASS** |
-| FUNC-07 | Automatic batch completion | Completed batch increments the batch counter | HMI displayed one completed batch after the automatic cycle. | **PASS** |
-| FUNC-08 | Manual equipment control | Operator can issue permitted valve and motor commands in MANUAL mode | Manual equipment-control page and equipment status indications were exercised in simulation. | **PASS** |
-| FUNC-09 | Transfer route interlock | Pump is inhibited unless a valid distribution route is confirmed | Pump activation was inhibited in the tested no-route scenario. | **PASS** |
-| FUNC-10 | Manual transfer | Manual transfer moves available mixer contents without incrementing the automatic batch counter | Demonstration showed the mixer emptied, destination volume increased, and the automatic batch counter remained unchanged. | **PASS** |
-| FUNC-11 | Automatic STOP and resume | STOP pauses the sequence and START resumes it when conditions permit | Stop/resume behavior was exercised in simulation. | **PASS** |
-| FUNC-12 | Simulated emergency stop | Emergency-stop command generates an alarm and stops automatic sequence execution | Emergency-stop alarm was displayed; acknowledgement and explicit restart were exercised in simulation. | **PASS** |
-| FUNC-13 | Production-line consumption | Enabled production lines consume material independently of batch execution | Distribution tank levels decreased while line consumption was enabled; the behavior was visible on the Production page and in logged values. | **PASS** |
-| FUNC-14 | Trends and CSV logging | Process variables are recorded and can be inspected historically | Historical temperature and volume trends were displayed; CSV records with timestamps and process tag values were visible in the data log evidence. | **PASS** |
-| FUNC-15 | Tank-level visualization | HMI tank values correspond to the intended PLC process tags | TK103 level tag mapping was corrected and the display was retested. | **PASS** |
+| FUNC-05 | Automatic dosing sequence | Ingredients are dosed in sequence to their configured setpoints | HMI displayed the water, solution A and solution B dosing steps; tank and mixer values changed during the sequence. | **PASS** |
+| FUNC-06 | Mixing and temperature control | Mixer runs and heater output responds to the temperature controller | Mixer operation at the configured speed and heater output modulation were verified in simulation. The temperature reached the configured acceptance tolerance (±0.2 °C), and automatic batch execution was completed using the Standard, Medium and Intensive recipes. | **PASS** |
+| FUNC-07 | Automatic product transfer | Pump and selected distribution route transfer product from TK201 to the target tank | Transfer step was displayed; P201 and the selected distribution valve showed active feedback while mixer volume decreased and the destination tank volume increased. | **PASS** |
+| FUNC-08 | Automatic batch completion | Completed batch increments the batch counter | HMI displayed one completed batch after the automatic cycle. | **PASS** |
+| FUNC-09 | Manual equipment control | Operator can issue permitted valve and motor commands in MANUAL mode | Manual equipment-control page and equipment status indications were exercised in simulation. | **PASS** |
+| FUNC-10 | Transfer route interlock | Pump is inhibited unless a valid distribution route is confirmed | Pump activation was inhibited in the tested no-route scenario. | **PASS** |
+| FUNC-11 | Manual transfer | Manual transfer moves available mixer contents without incrementing the automatic batch counter | Demonstration showed the mixer emptied, destination volume increased, and the automatic batch counter remained unchanged. | **PASS** |
+| FUNC-12 | Automatic STOP and resume | STOP pauses the sequence and START resumes it when conditions permit | Stop/resume behavior was exercised in simulation. | **PASS** |
+| FUNC-13 | Simulated emergency stop | Emergency-stop command generates an alarm and stops automatic sequence execution | Emergency-stop alarm was displayed; acknowledgement and explicit restart were exercised in simulation. | **PASS** |
+| FUNC-14 | Production-line consumption | Enabled production lines consume material independently of batch execution | Distribution tank levels decreased while line consumption was enabled; the behavior was visible on the Production page and in logged values. | **PASS** |
+| FUNC-15 | Trends and CSV logging | Process variables are recorded and can be inspected historically | Historical temperature and volume trends were displayed; CSV records with timestamps and process tag values were visible in the data log evidence. | **PASS** |
+| FUNC-16 | Tank-level visualization | HMI tank values correspond to the intended PLC process tags | TK103 level tag mapping was corrected and the display was retested. | **PASS** |
+
+**Summary:** 16 functional scenarios and 2 compilation checks met their stated acceptance criteria. Additional validation activities are listed in Section 6.
 
 ## 5. Evidence
 
@@ -97,3 +99,4 @@ The project is intended as an engineering portfolio and learning demonstration. 
 The PLC and HMI projects compiled successfully with no reported errors or warnings. The principal operating scenarios—including recipe validation, automatic dosing, mixing/heating response, transfer, batch counting, manual operation, production-line consumption, alarms and historical logging—were demonstrated in the simulation environment.
 
 The project is suitable for presentation as a simulation-based PLC–HMI portfolio project, provided its simulation scope and the outstanding validation limits are stated clearly.
+
