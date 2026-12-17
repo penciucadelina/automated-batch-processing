@@ -241,6 +241,5 @@ automated-batch-processing/
 
 For a clean demonstration, start with the configured initial process values and an idle sequence. The HMI data log uses a configured storage path; the local simulation environment may require a corresponding writable folder. Runtime-created recipe records and historical logs may need to be recreated or copied separately.
 
-## Project scope
 
-Independent engineering portfolio project focused on PLC programming, HMI development, process control and simulation-based testing. Siemens software and product names belong to their respective owners. The included archive requires the appropriate engineering software and does not include Siemens installers or licenses.
+
