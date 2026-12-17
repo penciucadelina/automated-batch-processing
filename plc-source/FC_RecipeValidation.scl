@@ -1,0 +1,83 @@
+﻿FUNCTION "FC_RecipeValidation" : Void
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR_INPUT 
+      Water_SP : Real;   // Water setpoint [L]
+      SolutionA_SP : Real;   // Solution A setpoint [L]
+      SolutionB_SP : Real;   // Solution B setpoint [L]
+      MixingTime_SP : Int;   // Mixing time [s]
+      MixerSpeed_SP : Real;   // Mixer speed [rpm]
+      Temperature_SP : Real;   // Temperature [°C]
+      MaxFill : Real;   // Maximum filling volume [L]
+      MaxMixerSpeed : Real;   // Maximum mixer speed [rpm]
+      MinTemperature : Real;   // Minimum temperature [°C]
+      MaxTemperature : Real;   // Maximum temperature [°C]
+      MaxMixingTime : Int;   // Maximum mixing time [s]
+   END_VAR
+
+   VAR_OUTPUT 
+      RecipeValid : Bool;   // Recipe validation status
+      ErrorCode : Int;   // Recipe validation error code
+      TotalVolume : Real;   // Total recipe volume [L]
+   END_VAR
+
+   VAR_TEMP 
+      BatchVolume : Real;   // Calculated batch volume [L]
+   END_VAR
+
+
+BEGIN
+	
+	// Calculate total batch volume
+	#BatchVolume := #Water_SP + #SolutionA_SP + #SolutionB_SP;
+	#TotalVolume := #BatchVolume;
+	
+	// Default validation status
+	#RecipeValid := TRUE;
+	#ErrorCode := 0;
+	
+	// Validate ingredient quantities
+	IF (#Water_SP < 0.0) OR
+	    (#SolutionA_SP < 0.0) OR
+	    (#SolutionB_SP < 0.0) THEN
+	    
+	    #RecipeValid := FALSE;
+	    #ErrorCode := 1;
+	    
+	    // Validate minimum batch volume
+	ELSIF #BatchVolume <= 0.0 THEN
+	    
+	    #RecipeValid := FALSE;
+	    #ErrorCode := 2;
+	    
+	    // Validate maximum batch volume
+	ELSIF #BatchVolume > #MaxFill THEN
+	    
+	    #RecipeValid := FALSE;
+	    #ErrorCode := 3;
+	    
+	    // Validate mixing time
+	ELSIF (#MixingTime_SP <= 0) OR
+	    (#MixingTime_SP > #MaxMixingTime) THEN
+	    
+	    #RecipeValid := FALSE;
+	    #ErrorCode := 4;
+	    
+	    // Validate mixer speed
+	ELSIF (#MixerSpeed_SP <= 0.0) OR
+	    (#MixerSpeed_SP > #MaxMixerSpeed) THEN
+	    
+	    #RecipeValid := FALSE;
+	    #ErrorCode := 5;
+	    
+	    // Validate temperature
+	ELSIF (#Temperature_SP < #MinTemperature) OR
+	    (#Temperature_SP > #MaxTemperature) THEN
+	    
+	    #RecipeValid := FALSE;
+	    #ErrorCode := 6;
+	    
+	END_IF;
+	
+END_FUNCTION
+

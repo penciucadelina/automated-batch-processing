@@ -1,0 +1,107 @@
+﻿FUNCTION_BLOCK "FB_Alarms"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+
+BEGIN
+	
+	// ==========================================
+	// FC_Alarms
+	// Centralized alarm management
+	// ==========================================
+	
+	// 1. OVERTEMPERATURE LATCH
+	
+	IF "DB_Process".Temperature_PV >= 42.0 THEN
+	    
+	    "DB_Alarms".Overtemperature := TRUE;
+	    
+	ELSIF "DB_Control".ResetFault
+	    AND ("DB_Control".Mode = 0)
+	    AND ("DB_Process".Temperature_PV <= 40.0) THEN
+	    
+	    "DB_Alarms".Overtemperature := FALSE;
+	    
+	END_IF;
+	
+	// 2. EQUIPMENT AND PROCESS FAULTS
+	
+	"DB_Alarms".FaultWord := W#16#0000;
+	
+	"DB_Alarms".FaultWord.%X0 :=
+	"DB_Equipment".XV101.Fault;
+	
+	"DB_Alarms".FaultWord.%X1 :=
+	"DB_Equipment".XV102.Fault;
+	
+	"DB_Alarms".FaultWord.%X2 :=
+	"DB_Equipment".XV103.Fault;
+	
+	"DB_Alarms".FaultWord.%X3 :=
+	"DB_Equipment".XV301.Fault;
+	
+	"DB_Alarms".FaultWord.%X4 :=
+	"DB_Equipment".XV302.Fault;
+	
+	"DB_Alarms".FaultWord.%X5 :=
+	"DB_Equipment".XV303.Fault;
+	
+	"DB_Alarms".FaultWord.%X6 :=
+	"DB_Equipment".P201.Fault;
+	
+	"DB_Alarms".FaultWord.%X7 :=
+	"DB_Equipment".M201.Fault;
+	
+	"DB_Alarms".FaultWord.%X8 :=
+	"DB_Simulation".PID_Error;
+	
+	"DB_Alarms".FaultWord.%X9 :=
+	"DB_Control".EStop;
+	
+	"DB_Alarms".FaultWord.%X10 :=
+	"DB_Alarms".Overtemperature;
+	
+	// 3. PROCESS WARNINGS
+	
+	"DB_Alarms".WarningWord := W#16#0000;
+	
+	// Invalid recipe
+	
+	"DB_Alarms".WarningWord.%X0 :=
+	NOT "DB_RecipeStatus".RecipeValid;
+	
+	// Insufficient raw materials for next batch
+	
+	"DB_Alarms".WarningWord.%X1 :=
+	"DB_RecipeStatus".RecipeValid
+	AND ("DB_Process".TK101_Volume_PV <
+	"DB_Recipe".Water_SP);
+	
+	"DB_Alarms".WarningWord.%X2 :=
+	"DB_RecipeStatus".RecipeValid
+	AND ("DB_Process".TK102_Volume_PV <
+	"DB_Recipe".SolutionA_SP);
+	
+	"DB_Alarms".WarningWord.%X3 :=
+	"DB_RecipeStatus".RecipeValid
+	AND ("DB_Process".TK103_Volume_PV <
+	"DB_Recipe".SolutionB_SP);
+	
+	// Distribution tank low levels
+	
+	"DB_Alarms".WarningWord.%X4 :=
+	"DB_Process".TK301_Volume_PV <
+	("DB_Config".DistributionTank_Capacity *
+	"DB_Config".RefillThreshold / 100.0);
+	
+	"DB_Alarms".WarningWord.%X5 :=
+	"DB_Process".TK302_Volume_PV <
+	("DB_Config".DistributionTank_Capacity *
+	"DB_Config".RefillThreshold / 100.0);
+	
+	"DB_Alarms".WarningWord.%X6 :=
+	"DB_Process".TK303_Volume_PV <
+	("DB_Config".DistributionTank_Capacity *
+	"DB_Config".RefillThreshold / 100.0);
+	
+END_FUNCTION_BLOCK
+

@@ -1,0 +1,141 @@
+﻿FUNCTION_BLOCK "FB_Equipment"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR 
+      XV101 { S7_SetPoint := 'False'} : "FB_Valve";
+      XV102 { S7_SetPoint := 'False'} : "FB_Valve";
+      XV103 { S7_SetPoint := 'False'} : "FB_Valve";
+      XV301 { S7_SetPoint := 'False'} : "FB_Valve";
+      XV302 { S7_SetPoint := 'False'} : "FB_Valve";
+      XV303 { S7_SetPoint := 'False'} : "FB_Valve";
+      P201 { S7_SetPoint := 'False'} : "FB_Motor";
+      M201 { S7_SetPoint := 'False'} : "FB_Motor";
+   END_VAR
+
+
+BEGIN
+	
+	// ==========================================
+	// DOSING VALVES
+	// ==========================================
+	
+	// Water valve
+	#XV101(
+	       Enable := "DB_Equipment".XV101.Enable,
+	       OpenRequest := "DB_Equipment".XV101.OpenRequest,
+	       Fb_Open := "DB_Equipment".XV101.Fb_Open,
+	       Fb_Closed := "DB_Equipment".XV101.Fb_Closed,
+	       ResetFault := "DB_Equipment".XV101.ResetFault,
+	       TravelTime := "DB_Equipment".XV101.TravelTime,
+	       Cmd_Open => "DB_Equipment".XV101.Cmd_Open,
+	       IsOpen => "DB_Equipment".XV101.IsOpen,
+	       IsClosed => "DB_Equipment".XV101.IsClosed,
+	       Fault => "DB_Equipment".XV101.Fault
+	);
+	
+	// Solution A valve
+	#XV102(
+	       Enable := "DB_Equipment".XV102.Enable,
+	       OpenRequest := "DB_Equipment".XV102.OpenRequest,
+	       Fb_Open := "DB_Equipment".XV102.Fb_Open,
+	       Fb_Closed := "DB_Equipment".XV102.Fb_Closed,
+	       ResetFault := "DB_Equipment".XV102.ResetFault,
+	       TravelTime := "DB_Equipment".XV102.TravelTime,
+	       Cmd_Open => "DB_Equipment".XV102.Cmd_Open,
+	       IsOpen => "DB_Equipment".XV102.IsOpen,
+	       IsClosed => "DB_Equipment".XV102.IsClosed,
+	       Fault => "DB_Equipment".XV102.Fault
+	);
+	
+	// Solution B valve
+	#XV103(
+	       Enable := "DB_Equipment".XV103.Enable,
+	       OpenRequest := "DB_Equipment".XV103.OpenRequest,
+	       Fb_Open := "DB_Equipment".XV103.Fb_Open,
+	       Fb_Closed := "DB_Equipment".XV103.Fb_Closed,
+	       ResetFault := "DB_Equipment".XV103.ResetFault,
+	       TravelTime := "DB_Equipment".XV103.TravelTime,
+	       Cmd_Open => "DB_Equipment".XV103.Cmd_Open,
+	       IsOpen => "DB_Equipment".XV103.IsOpen,
+	       IsClosed => "DB_Equipment".XV103.IsClosed,
+	       Fault => "DB_Equipment".XV103.Fault
+	);
+	
+	// ==========================================
+	// DISTRIBUTION VALVES
+	// ==========================================
+	
+	// Distribution valve 1
+	#XV301(
+	       Enable := "DB_Equipment".XV301.Enable,
+	       OpenRequest := "DB_Equipment".XV301.OpenRequest,
+	       Fb_Open := "DB_Equipment".XV301.Fb_Open,
+	       Fb_Closed := "DB_Equipment".XV301.Fb_Closed,
+	       ResetFault := "DB_Equipment".XV301.ResetFault,
+	       TravelTime := "DB_Equipment".XV301.TravelTime,
+	       Cmd_Open => "DB_Equipment".XV301.Cmd_Open,
+	       IsOpen => "DB_Equipment".XV301.IsOpen,
+	       IsClosed => "DB_Equipment".XV301.IsClosed,
+	       Fault => "DB_Equipment".XV301.Fault
+	);
+	
+	// Distribution valve 2
+	#XV302(
+	       Enable := "DB_Equipment".XV302.Enable,
+	       OpenRequest := "DB_Equipment".XV302.OpenRequest,
+	       Fb_Open := "DB_Equipment".XV302.Fb_Open,
+	       Fb_Closed := "DB_Equipment".XV302.Fb_Closed,
+	       ResetFault := "DB_Equipment".XV302.ResetFault,
+	       TravelTime := "DB_Equipment".XV302.TravelTime,
+	       Cmd_Open => "DB_Equipment".XV302.Cmd_Open,
+	       IsOpen => "DB_Equipment".XV302.IsOpen,
+	       IsClosed => "DB_Equipment".XV302.IsClosed,
+	       Fault => "DB_Equipment".XV302.Fault
+	);
+	
+	// Distribution valve 3
+	#XV303(
+	       Enable := "DB_Equipment".XV303.Enable,
+	       OpenRequest := "DB_Equipment".XV303.OpenRequest,
+	       Fb_Open := "DB_Equipment".XV303.Fb_Open,
+	       Fb_Closed := "DB_Equipment".XV303.Fb_Closed,
+	       ResetFault := "DB_Equipment".XV303.ResetFault,
+	       TravelTime := "DB_Equipment".XV303.TravelTime,
+	       Cmd_Open => "DB_Equipment".XV303.Cmd_Open,
+	       IsOpen => "DB_Equipment".XV303.IsOpen,
+	       IsClosed => "DB_Equipment".XV303.IsClosed,
+	       Fault => "DB_Equipment".XV303.Fault
+	);
+	
+	// ==========================================
+	// MOTORS
+	// ==========================================
+	
+	// Transfer pump
+	#P201(
+	      Enable := "DB_Equipment".P201.Enable,
+	      RunRequest := "DB_Equipment".P201.RunRequest,
+	      Fb_Running := "DB_Equipment".P201.Fb_Running,
+	      MotorFault := "DB_Equipment".P201.MotorFault,
+	      ResetFault := "DB_Equipment".P201.ResetFault,
+	      FeedbackTime := "DB_Equipment".P201.FeedbackTime,
+	      Cmd_Run => "DB_Equipment".P201.Cmd_Run,
+	      IsRunning => "DB_Equipment".P201.IsRunning,
+	      Fault => "DB_Equipment".P201.Fault
+	);
+	
+	// Mixer motor
+	#M201(
+	      Enable := "DB_Equipment".M201.Enable,
+	      RunRequest := "DB_Equipment".M201.RunRequest,
+	      Fb_Running := "DB_Equipment".M201.Fb_Running,
+	      MotorFault := "DB_Equipment".M201.MotorFault,
+	      ResetFault := "DB_Equipment".M201.ResetFault,
+	      FeedbackTime := "DB_Equipment".M201.FeedbackTime,
+	      Cmd_Run => "DB_Equipment".M201.Cmd_Run,
+	      IsRunning => "DB_Equipment".M201.IsRunning,
+	      Fault => "DB_Equipment".M201.Fault
+	);
+	
+END_FUNCTION_BLOCK
+

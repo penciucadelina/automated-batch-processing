@@ -1,0 +1,424 @@
+﻿FUNCTION_BLOCK "FB_BatchControl"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR 
+      StartOld : Bool;
+   END_VAR
+
+   VAR_TEMP 
+      StartEdge : Bool;
+      Permit : Bool;
+      Active : Bool;
+      RecipeOK : Bool;
+      RecipeError : Int;
+      BatchVolume : Real;
+      BestLevel : Real;
+      Dose : Int;
+      Route : Int;
+      Pump : Bool;
+      Mixer : Bool;
+      RouteReady : Bool;
+   END_VAR
+
+
+BEGIN
+	
+	// ==========================================
+	// FB_BatchControl
+	// Execution cycle: 100 ms
+	// ==========================================
+	
+	// 1. GENERAL FAULT AND PERMISSION
+	
+	"DB_Control".AnyFault :=
+	"DB_Equipment".XV101.Fault OR
+	"DB_Equipment".XV102.Fault OR
+	"DB_Equipment".XV103.Fault OR
+	"DB_Equipment".XV301.Fault OR
+	"DB_Equipment".XV302.Fault OR
+	"DB_Equipment".XV303.Fault OR
+	"DB_Equipment".P201.Fault OR
+	"DB_Equipment".M201.Fault OR
+	"DB_Simulation".PID_Error OR
+	"DB_Alarms".Overtemperature;
+	
+	#Permit := NOT "DB_Control".Stop
+	AND NOT "DB_Control".EStop
+	AND NOT "DB_Control".AnyFault;
+	
+	#StartEdge := "DB_Control".Start AND NOT #StartOld;
+	#StartOld := "DB_Control".Start;
+	
+	// 2. AUTOMATIC MODE CONTROL
+	
+	IF NOT #Permit OR "DB_Control".Mode <> 2 THEN
+	    "DB_Control".AutoRunning := FALSE;
+	ELSIF #StartEdge AND NOT "DB_Control".AbortBatch THEN
+	    "DB_Control".AutoRunning := TRUE;
+	END_IF;
+	
+	IF "DB_Control".Mode = 0 AND "DB_Control".AbortBatch THEN
+	    "DB_Control".Step := 0;
+	    "DB_Control".TargetTank := 0;
+	    "DB_Control".MixTicks := 0;
+	END_IF;
+	
+	#Dose := 0;
+	#Route := 0;
+	#Pump := FALSE;
+	#Mixer := FALSE;
+	
+	// 3. MANUAL MODE
+	
+	IF "DB_Control".Mode = 1
+	    AND #Permit
+	    AND "DB_Control".Step = 0 THEN
+	    
+	    #Route := "DB_Control".ManualTarget;
+	    
+	    IF #Route = 0 THEN
+	        #Dose := "DB_Control".ManualDose;
+	    END_IF;
+	    
+	    #Pump := "DB_Control".ManualPump;
+	    #Mixer := "DB_Control".ManualMixer AND NOT #Pump;
+	    
+	    "DB_Simulation".MixerSpeed_Command :=
+	    "DB_Recipe".MixerSpeed_SP;
+	    
+	ELSE
+	    
+	    "DB_Control".ManualDose := 0;
+	    "DB_Control".ManualTarget := 0;
+	    "DB_Control".ManualPump := FALSE;
+	    "DB_Control".ManualMixer := FALSE;
+	    
+	END_IF;
+	
+	// 4. AUTOMATIC BATCH SEQUENCE
+	
+	IF "DB_Control".AutoRunning THEN
+	    
+	    CASE "DB_Control".Step OF
+	            
+	            // STEP 0 - IDLE
+	            
+	        0:
+	            
+	            IF "DB_RecipeStatus".RecipeValid
+	                AND "DB_Process".TK201_Volume_PV <= 0.0 THEN
+	                
+	                "DB_ActiveRecipe".RecipeID := "DB_Recipe".RecipeID;
+	                "DB_ActiveRecipe".Water_SP := "DB_Recipe".Water_SP;
+	                "DB_ActiveRecipe".SolutionA_SP := "DB_Recipe".SolutionA_SP;
+	                "DB_ActiveRecipe".SolutionB_SP := "DB_Recipe".SolutionB_SP;
+	                "DB_ActiveRecipe".MixingTime_SP := "DB_Recipe".MixingTime_SP;
+	                "DB_ActiveRecipe".MixerSpeed_SP := "DB_Recipe".MixerSpeed_SP;
+	                "DB_ActiveRecipe".Temperature_SP := "DB_Recipe".Temperature_SP;
+	                
+	                "FC_RecipeValidation"(
+	                                      Water_SP := "DB_ActiveRecipe".Water_SP,
+	                                      SolutionA_SP := "DB_ActiveRecipe".SolutionA_SP,
+	                                      SolutionB_SP := "DB_ActiveRecipe".SolutionB_SP,
+	                                      MixingTime_SP := "DB_ActiveRecipe".MixingTime_SP,
+	                                      MixerSpeed_SP := "DB_ActiveRecipe".MixerSpeed_SP,
+	                                      Temperature_SP := "DB_ActiveRecipe".Temperature_SP,
+	                                      MaxFill := "DB_Config".TK201_MaxFill,
+	                                      MaxMixerSpeed := "DB_Config".MixerSpeed_Max,
+	                                      MinTemperature := "DB_Config".Temperature_Min,
+	                                      MaxTemperature := "DB_Config".Temperature_Max,
+	                                      MaxMixingTime := "DB_Config".MixingTime_Max,
+	                                      RecipeValid => #RecipeOK,
+	                                      ErrorCode => #RecipeError,
+	                                      TotalVolume => #BatchVolume
+	                );
+	                
+	                #BestLevel := "DB_Config".DistributionTank_Capacity + 1.0;
+	                "DB_Control".TargetTank := 0;
+	                
+	                IF #RecipeOK
+	                    AND "DB_Process".TK101_Volume_PV >= "DB_ActiveRecipe".Water_SP
+	                    AND "DB_Process".TK102_Volume_PV >= "DB_ActiveRecipe".SolutionA_SP
+	                    AND "DB_Process".TK103_Volume_PV >= "DB_ActiveRecipe".SolutionB_SP THEN
+	                    
+	                    // Select TK301
+	                    IF "DB_Process".TK301_Volume_PV <
+	                        "DB_Config".DistributionTank_Capacity *
+	                        "DB_Config".RefillThreshold / 100.0
+	                        
+	                        AND "DB_Config".DistributionTank_Capacity -
+	                        "DB_Process".TK301_Volume_PV >= #BatchVolume
+	                        
+	                        AND "DB_Process".TK301_Volume_PV < #BestLevel THEN
+	                        
+	                        #BestLevel := "DB_Process".TK301_Volume_PV;
+	                        "DB_Control".TargetTank := 1;
+	                        
+	                    END_IF;
+	                    
+	                    // Select TK302
+	                    IF "DB_Process".TK302_Volume_PV <
+	                        "DB_Config".DistributionTank_Capacity *
+	                        "DB_Config".RefillThreshold / 100.0
+	                        
+	                        AND "DB_Config".DistributionTank_Capacity -
+	                        "DB_Process".TK302_Volume_PV >= #BatchVolume
+	                        
+	                        AND "DB_Process".TK302_Volume_PV < #BestLevel THEN
+	                        
+	                        #BestLevel := "DB_Process".TK302_Volume_PV;
+	                        "DB_Control".TargetTank := 2;
+	                        
+	                    END_IF;
+	                    
+	                    // Select TK303
+	                    IF "DB_Process".TK303_Volume_PV <
+	                        "DB_Config".DistributionTank_Capacity *
+	                        "DB_Config".RefillThreshold / 100.0
+	                        
+	                        AND "DB_Config".DistributionTank_Capacity -
+	                        "DB_Process".TK303_Volume_PV >= #BatchVolume
+	                        
+	                        AND "DB_Process".TK303_Volume_PV < #BestLevel THEN
+	                        
+	                        #BestLevel := "DB_Process".TK303_Volume_PV;
+	                        "DB_Control".TargetTank := 3;
+	                        
+	                    END_IF;
+	                    
+	                END_IF;
+	                
+	                IF "DB_Control".TargetTank > 0 THEN
+	                    
+	                    "DB_Process".Water_PV := 0.0;
+	                    "DB_Process".SolutionA_PV := 0.0;
+	                    "DB_Process".SolutionB_PV := 0.0;
+	                    "DB_Process".TransferVolume_PV := 0.0;
+	                    
+	                    "DB_Control".MixTicks := 0;
+	                    "DB_Control".Step := 10;
+	                    
+	                END_IF;
+	                
+	            END_IF;
+	            
+	            // STEP 10 - WATER DOSING
+	            
+	        10:
+	            
+	            IF "DB_Process".Water_PV <
+	                "DB_ActiveRecipe".Water_SP - 0.001 THEN
+	                #Dose := 1;
+	            ELSE
+	                "DB_Control".Step := 20;
+	            END_IF;
+	            
+	            // STEP 20 - SOLUTION A DOSING
+	            
+	        20:
+	            
+	            IF "DB_Process".SolutionA_PV <
+	                "DB_ActiveRecipe".SolutionA_SP - 0.001 THEN
+	                #Dose := 2;
+	            ELSE
+	                "DB_Control".Step := 30;
+	            END_IF;
+	            
+	            // STEP 30 - SOLUTION B DOSING
+	            
+	        30:
+	            
+	            IF "DB_Process".SolutionB_PV <
+	                "DB_ActiveRecipe".SolutionB_SP - 0.001 THEN
+	                #Dose := 3;
+	            ELSE
+	                "DB_Control".Step := 40;
+	            END_IF;
+	            
+	            // STEP 40 - MIXING AND PID HEATING
+	            
+	        40:
+	            
+	            #Mixer := TRUE;
+	            
+	            "DB_Simulation".MixerSpeed_Command :=
+	            "DB_ActiveRecipe".MixerSpeed_SP;
+	            
+	            // Count mixing time within temperature and speed tolerance
+	            IF "DB_Equipment".M201.IsRunning
+	                AND ABS("DB_Process".Temperature_PV -
+	                        "DB_ActiveRecipe".Temperature_SP) <= 0.2
+	                AND ABS("DB_Process".MixerSpeed_PV -
+	                        "DB_ActiveRecipe".MixerSpeed_SP) <= 10.0 THEN
+	                
+	                "DB_Control".MixTicks :=
+	                "DB_Control".MixTicks + 1;
+	                
+	            END_IF;
+	            
+	            IF "DB_Control".MixTicks >=
+	                INT_TO_DINT("DB_ActiveRecipe".MixingTime_SP) * 10 THEN
+	                
+	                #Mixer := FALSE;
+	                "DB_Control".Step := 50;
+	                
+	            END_IF;
+	            
+	            // STEP 50 - OPEN DISTRIBUTION VALVE
+	            
+	        50:
+	            
+	            #Route := "DB_Control".TargetTank;
+	            
+	            // STEP 60 - PRODUCT TRANSFER
+	            
+	        60:
+	            
+	            IF "DB_Process".TK201_Volume_PV > 0.0 THEN
+	                #Route := "DB_Control".TargetTank;
+	                #Pump := TRUE;
+	            ELSE
+	                "DB_Control".Step := 70;
+	            END_IF;
+	            
+	            // STEP 70 - BATCH COMPLETE
+	            
+	        70:
+	            
+	            IF "DB_Equipment".XV301.IsClosed
+	                AND "DB_Equipment".XV302.IsClosed
+	                AND "DB_Equipment".XV303.IsClosed
+	                AND NOT "DB_Equipment".P201.IsRunning THEN
+	                
+	                "DB_Control".BatchCount :=
+	                "DB_Control".BatchCount + 1;
+	                
+	                "DB_Control".TargetTank := 0;
+	                "DB_Control".Step := 0;
+	                
+	            END_IF;
+	            
+	        ELSE
+	            
+	            "DB_Control".AutoRunning := FALSE;
+	            
+	    END_CASE;
+	    
+	END_IF;
+	
+	// 5. PROCESS INTERLOCKS
+	
+	#Active := #Permit AND
+	(("DB_Control".Mode = 1 AND "DB_Control".Step = 0)
+	OR "DB_Control".AutoRunning);
+	
+	IF (#Route = 1 AND "DB_Process".TK301_Volume_PV >=
+	    "DB_Config".DistributionTank_Capacity)
+	    
+	    OR (#Route = 2 AND "DB_Process".TK302_Volume_PV >=
+	    "DB_Config".DistributionTank_Capacity)
+	    
+	    OR (#Route = 3 AND "DB_Process".TK303_Volume_PV >=
+	    "DB_Config".DistributionTank_Capacity) THEN
+	    
+	    #Route := 0;
+	    
+	END_IF;
+	
+	#RouteReady :=
+	(#Route = 1
+	AND "DB_Equipment".XV301.IsOpen
+	AND "DB_Equipment".XV302.IsClosed
+	AND "DB_Equipment".XV303.IsClosed)
+	
+	OR
+	
+	(#Route = 2
+	AND "DB_Equipment".XV302.IsOpen
+	AND "DB_Equipment".XV301.IsClosed
+	AND "DB_Equipment".XV303.IsClosed)
+	
+	OR
+	
+	(#Route = 3
+	AND "DB_Equipment".XV303.IsOpen
+	AND "DB_Equipment".XV301.IsClosed
+	AND "DB_Equipment".XV302.IsClosed);
+	
+	IF "DB_Control".AutoRunning
+	    AND "DB_Control".Step = 50
+	    AND #RouteReady THEN
+	    
+	    "DB_Control".Step := 60;
+	    
+	END_IF;
+	
+	// 6. VALVE COMMANDS
+	
+	"DB_Equipment".XV101.Enable := #Active;
+	"DB_Equipment".XV102.Enable := #Active;
+	"DB_Equipment".XV103.Enable := #Active;
+	
+	"DB_Equipment".XV301.Enable := #Active;
+	"DB_Equipment".XV302.Enable := #Active;
+	"DB_Equipment".XV303.Enable := #Active;
+	
+	"DB_Equipment".XV101.OpenRequest :=
+	#Active AND (#Dose = 1)
+	AND "DB_Process".TK101_Volume_PV > 0.0
+	AND "DB_Process".TK201_Volume_PV < "DB_Config".TK201_MaxFill;
+	
+	"DB_Equipment".XV102.OpenRequest :=
+	#Active AND (#Dose = 2)
+	AND "DB_Process".TK102_Volume_PV > 0.0
+	AND "DB_Process".TK201_Volume_PV < "DB_Config".TK201_MaxFill;
+	
+	"DB_Equipment".XV103.OpenRequest :=
+	#Active AND (#Dose = 3)
+	AND "DB_Process".TK103_Volume_PV > 0.0
+	AND "DB_Process".TK201_Volume_PV < "DB_Config".TK201_MaxFill;
+	
+	"DB_Equipment".XV301.OpenRequest := #Active AND (#Route = 1);
+	"DB_Equipment".XV302.OpenRequest := #Active AND (#Route = 2);
+	"DB_Equipment".XV303.OpenRequest := #Active AND (#Route = 3);
+	
+	// 7. MOTOR COMMANDS
+	
+	"DB_Equipment".P201.Enable :=
+	#Active AND #RouteReady
+	AND "DB_Process".TK201_Volume_PV > 0.0
+	AND (#Dose = 0);
+	
+	"DB_Equipment".P201.RunRequest := #Active AND #Pump;
+	
+	"DB_Equipment".M201.Enable :=
+	#Active
+	AND "DB_Process".TK201_Volume_PV > 0.0;
+	
+	"DB_Equipment".M201.RunRequest := #Active AND #Mixer;
+	
+	// 8. EQUIPMENT FAULT RESET
+	
+	"DB_Equipment".XV101.ResetFault := "DB_Control".ResetFault;
+	"DB_Equipment".XV102.ResetFault := "DB_Control".ResetFault;
+	"DB_Equipment".XV103.ResetFault := "DB_Control".ResetFault;
+	
+	"DB_Equipment".XV301.ResetFault := "DB_Control".ResetFault;
+	"DB_Equipment".XV302.ResetFault := "DB_Control".ResetFault;
+	"DB_Equipment".XV303.ResetFault := "DB_Control".ResetFault;
+	
+	"DB_Equipment".P201.ResetFault := "DB_Control".ResetFault;
+	"DB_Equipment".M201.ResetFault := "DB_Control".ResetFault;
+	
+	// 9. PID TEMPERATURE CONTROL PERMISSION
+	
+	"DB_Simulation".PID_Manual := NOT (
+	"DB_Control".AutoRunning
+	AND ("DB_Control".Step = 40)
+	AND #Permit
+	AND "DB_Equipment".M201.IsRunning
+	AND ("DB_Process".TK201_Volume_PV > 0.0)
+	);
+	
+END_FUNCTION_BLOCK
+

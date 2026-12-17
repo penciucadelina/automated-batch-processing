@@ -1,0 +1,271 @@
+﻿FUNCTION_BLOCK "FB_Simulation"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR_TEMP 
+      "dt" : Real;
+      Volume : Real;
+      TargetTank : Int;
+   END_VAR
+
+
+BEGIN
+	
+	// ==========================================
+	// FB_Simulation
+	// Simulation cycle: 100 ms
+	// ==========================================
+	
+	#dt := 0.1;
+	
+	// 1. EQUIPMENT FEEDBACK
+	
+	"DB_Equipment".XV101.Fb_Open := "DB_Equipment".XV101.Cmd_Open;
+	"DB_Equipment".XV101.Fb_Closed := NOT "DB_Equipment".XV101.Cmd_Open;
+	
+	"DB_Equipment".XV102.Fb_Open := "DB_Equipment".XV102.Cmd_Open;
+	"DB_Equipment".XV102.Fb_Closed := NOT "DB_Equipment".XV102.Cmd_Open;
+	
+	"DB_Equipment".XV103.Fb_Open := "DB_Equipment".XV103.Cmd_Open;
+	"DB_Equipment".XV103.Fb_Closed := NOT "DB_Equipment".XV103.Cmd_Open;
+	
+	"DB_Equipment".XV301.Fb_Open := "DB_Equipment".XV301.Cmd_Open;
+	"DB_Equipment".XV301.Fb_Closed := NOT "DB_Equipment".XV301.Cmd_Open;
+	
+	"DB_Equipment".XV302.Fb_Open := "DB_Equipment".XV302.Cmd_Open;
+	"DB_Equipment".XV302.Fb_Closed := NOT "DB_Equipment".XV302.Cmd_Open;
+	
+	"DB_Equipment".XV303.Fb_Open := "DB_Equipment".XV303.Cmd_Open;
+	"DB_Equipment".XV303.Fb_Closed := NOT "DB_Equipment".XV303.Cmd_Open;
+	
+	"DB_Equipment".P201.Fb_Running := "DB_Equipment".P201.Cmd_Run;
+	"DB_Equipment".M201.Fb_Running := "DB_Equipment".M201.Cmd_Run;
+	
+	// 2. WATER DOSING
+	
+	IF "DB_Equipment".XV101.Fb_Open THEN
+	    
+	    #Volume := MAX(IN1 := 0.0, IN2 := MIN(
+	                                                         IN1 := "DB_Config".XV101_FlowRate * #dt,
+	                                                         IN2 := "DB_Process".TK101_Volume_PV,
+	                                                         IN3 := "DB_Config".TK201_MaxFill -
+	                                                         "DB_Process".TK201_Volume_PV));
+	    
+	    IF "DB_Control".AutoRunning THEN
+	        #Volume := MAX(IN1 := 0.0, IN2 := MIN(
+	                                                             IN1 := #Volume,
+	                                                             IN2 := "DB_ActiveRecipe".Water_SP -
+	                                                             "DB_Process".Water_PV));
+	    END_IF;
+	    
+	    "DB_Process".TK101_Volume_PV :=
+	    "DB_Process".TK101_Volume_PV - #Volume;
+	    
+	    "DB_Process".TK201_Volume_PV :=
+	    "DB_Process".TK201_Volume_PV + #Volume;
+	    
+	    "DB_Process".Water_PV :=
+	    "DB_Process".Water_PV + #Volume;
+	    
+	END_IF;
+	
+	// 3. SOLUTION A DOSING
+	
+	IF "DB_Equipment".XV102.Fb_Open THEN
+	    
+	    #Volume := MAX(IN1 := 0.0, IN2 := MIN(
+	                                                         IN1 := "DB_Config".XV102_FlowRate * #dt,
+	                                                         IN2 := "DB_Process".TK102_Volume_PV,
+	                                                         IN3 := "DB_Config".TK201_MaxFill -
+	                                                         "DB_Process".TK201_Volume_PV));
+	    
+	    IF "DB_Control".AutoRunning THEN
+	        #Volume := MAX(IN1 := 0.0, IN2 := MIN(
+	                                                             IN1 := #Volume,
+	                                                             IN2 := "DB_ActiveRecipe".SolutionA_SP -
+	                                                             "DB_Process".SolutionA_PV));
+	    END_IF;
+	    
+	    "DB_Process".TK102_Volume_PV :=
+	    "DB_Process".TK102_Volume_PV - #Volume;
+	    
+	    "DB_Process".TK201_Volume_PV :=
+	    "DB_Process".TK201_Volume_PV + #Volume;
+	    
+	    "DB_Process".SolutionA_PV :=
+	    "DB_Process".SolutionA_PV + #Volume;
+	    
+	END_IF;
+	
+	// 4. SOLUTION B DOSING
+	
+	IF "DB_Equipment".XV103.Fb_Open THEN
+	    
+	    #Volume := MAX(IN1 := 0.0, IN2 := MIN(
+	                                                         IN1 := "DB_Config".XV103_FlowRate * #dt,
+	                                                         IN2 := "DB_Process".TK103_Volume_PV,
+	                                                         IN3 := "DB_Config".TK201_MaxFill -
+	                                                         "DB_Process".TK201_Volume_PV));
+	    
+	    IF "DB_Control".AutoRunning THEN
+	        #Volume := MAX(IN1 := 0.0, IN2 := MIN(
+	                                                             IN1 := #Volume,
+	                                                             IN2 := "DB_ActiveRecipe".SolutionB_SP -
+	                                                             "DB_Process".SolutionB_PV));
+	    END_IF;
+	    
+	    "DB_Process".TK103_Volume_PV :=
+	    "DB_Process".TK103_Volume_PV - #Volume;
+	    
+	    "DB_Process".TK201_Volume_PV :=
+	    "DB_Process".TK201_Volume_PV + #Volume;
+	    
+	    "DB_Process".SolutionB_PV :=
+	    "DB_Process".SolutionB_PV + #Volume;
+	    
+	END_IF;
+	
+	// 5. DISTRIBUTION TANK SELECTION
+	
+	#TargetTank := 0;
+	
+	IF "DB_Equipment".XV301.Fb_Open
+	    AND NOT "DB_Equipment".XV302.Fb_Open
+	    AND NOT "DB_Equipment".XV303.Fb_Open THEN
+	    
+	    #TargetTank := 1;
+	    
+	ELSIF "DB_Equipment".XV302.Fb_Open
+	    AND NOT "DB_Equipment".XV301.Fb_Open
+	    AND NOT "DB_Equipment".XV303.Fb_Open THEN
+	    
+	    #TargetTank := 2;
+	    
+	ELSIF "DB_Equipment".XV303.Fb_Open
+	    AND NOT "DB_Equipment".XV301.Fb_Open
+	    AND NOT "DB_Equipment".XV302.Fb_Open THEN
+	    
+	    #TargetTank := 3;
+	    
+	END_IF;
+	
+	// 6. PRODUCT TRANSFER
+	
+	IF "DB_Equipment".P201.Fb_Running THEN
+	    
+	    #Volume := 0.0;
+	    
+	    CASE #TargetTank OF
+	            
+	        1:
+	            #Volume := MAX(IN1 := 0.0, IN2 := MIN(
+	                                                                 IN1 := "DB_Config".P201_FlowRate * #dt,
+	                                                                 IN2 := "DB_Process".TK201_Volume_PV,
+	                                                                 IN3 := "DB_Config".DistributionTank_Capacity -
+	                                                                 "DB_Process".TK301_Volume_PV));
+	            
+	            "DB_Process".TK301_Volume_PV :=
+	            "DB_Process".TK301_Volume_PV + #Volume;
+	            
+	        2:
+	            #Volume := MAX(IN1 := 0.0, IN2 := MIN(
+	                                                                 IN1 := "DB_Config".P201_FlowRate * #dt,
+	                                                                 IN2 := "DB_Process".TK201_Volume_PV,
+	                                                                 IN3 := "DB_Config".DistributionTank_Capacity -
+	                                                                 "DB_Process".TK302_Volume_PV));
+	            
+	            "DB_Process".TK302_Volume_PV :=
+	            "DB_Process".TK302_Volume_PV + #Volume;
+	            
+	        3:
+	            #Volume := MAX(IN1 := 0.0, IN2 := MIN(
+	                                                                 IN1 := "DB_Config".P201_FlowRate * #dt,
+	                                                                 IN2 := "DB_Process".TK201_Volume_PV,
+	                                                                 IN3 := "DB_Config".DistributionTank_Capacity -
+	                                                                 "DB_Process".TK303_Volume_PV));
+	            
+	            "DB_Process".TK303_Volume_PV :=
+	            "DB_Process".TK303_Volume_PV + #Volume;
+	            
+	    END_CASE;
+	    
+	    "DB_Process".TK201_Volume_PV :=
+	    "DB_Process".TK201_Volume_PV - #Volume;
+	    
+	    "DB_Process".TransferVolume_PV :=
+	    "DB_Process".TransferVolume_PV + #Volume;
+	    
+	END_IF;
+	
+	// 7. PRODUCTION LINE CONSUMPTION
+	
+	IF "DB_Simulation".Line1_Active THEN
+	    "DB_Process".TK301_Volume_PV := MAX(
+	                                        IN1 := 0.0,
+	                                        IN2 := "DB_Process".TK301_Volume_PV -
+	                                        "DB_Config".Line1_Consumption * #dt);
+	END_IF;
+	
+	IF "DB_Simulation".Line2_Active THEN
+	    "DB_Process".TK302_Volume_PV := MAX(
+	                                        IN1 := 0.0,
+	                                        IN2 := "DB_Process".TK302_Volume_PV -
+	                                        "DB_Config".Line2_Consumption * #dt);
+	END_IF;
+	
+	IF "DB_Simulation".Line3_Active THEN
+	    "DB_Process".TK303_Volume_PV := MAX(
+	                                        IN1 := 0.0,
+	                                        IN2 := "DB_Process".TK303_Volume_PV -
+	                                        "DB_Config".Line3_Consumption * #dt);
+	END_IF;
+	
+	// 8. MIXER SPEED
+	
+	IF "DB_Equipment".M201.Fb_Running THEN
+	    
+	    "DB_Process".MixerSpeed_PV := LIMIT(
+	                                        MN := 0.0,
+	                                        IN := "DB_Simulation".MixerSpeed_Command,
+	                                        MX := "DB_Config".MixerSpeed_Max);
+	    
+	ELSE
+	    "DB_Process".MixerSpeed_PV := 0.0;
+	END_IF;
+	
+	// 9. PID HEATER CONTROL
+	
+	IF NOT "DB_Simulation".PID_Manual
+	    AND NOT "DB_Simulation".PID_Error
+	    AND "DB_Equipment".M201.Fb_Running
+	    AND "DB_Process".TK201_Volume_PV > 0.0
+	    AND "DB_Process".Temperature_PV < 42.0 THEN
+	    
+	    "DB_Simulation".HeaterPower := LIMIT(
+	                                         MN := 0.0,
+	                                         IN := "DB_Simulation".PID_Output,
+	                                         MX := 100.0);
+	    
+	ELSE
+	    
+	    "DB_Simulation".HeaterPower := 0.0;
+	    
+	END_IF;
+	
+	// 10. TEMPERATURE SIMULATION
+	
+	IF "DB_Process".TK201_Volume_PV > 0.0 THEN
+	    
+	    "DB_Process".Temperature_PV :=
+	    "DB_Process".Temperature_PV +
+	    (0.5 * "DB_Simulation".HeaterPower / 100.0
+	    - 0.02 * ("DB_Process".Temperature_PV - 20.0))
+	    * #dt;
+	    
+	ELSE
+	    
+	    "DB_Process".Temperature_PV := 20.0;
+	    
+	END_IF;
+	
+END_FUNCTION_BLOCK
+
